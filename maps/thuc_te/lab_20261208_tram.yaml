@@ -1,0 +1,59 @@
+map: lab_20261208
+frame: map
+destinations:
+- id: A
+  name: trạm A
+  aliases:
+  - điểm A
+  - vị trí A
+  pose:
+    x: 1.108
+    y: -13.915
+    yaw: -0.669
+- id: B
+  name: trạm B
+  aliases:
+  - điểm B
+  - vị trí B
+  - trạm bê
+  - trạm bờ
+  - điểm bê
+  pose:
+    x: 14.633
+    y: -1.005
+    yaw: -0.549
+- id: C
+  name: trạm C
+  aliases:
+  - điểm C
+  - vị trí C
+  - trạm xê
+  - trạm cê
+  - trạm xi
+  - điểm xê
+  pose:
+    x: 13.003
+    y: 11.835
+    yaw: 1.082
+- id: D
+  name: trạm D
+  aliases:
+  - điểm D
+  - vị trí D
+  - trạm đê
+  - trạm dê
+  - điểm đê
+  pose:
+    x: -6.687
+    y: 8.276
+    yaw: 2.486
+- id: S
+  name: trạm sạc
+  aliases:
+  - chỗ sạc
+  - điểm sạc
+  - dock
+  pose:
+    x: -0.004
+    y: -0.104
+    yaw: -1.336
