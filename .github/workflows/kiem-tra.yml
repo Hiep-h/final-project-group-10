@@ -1,0 +1,20 @@
+# Kiểm tra map + file trạm mỗi khi có người đưa lên, và code Python không lỗi cú pháp.
+name: Kiểm tra
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  kiem-tra:
+    runs-on: ubuntu-22.04          # cùng Python 3.10 với ROS 2 Humble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: pip install pyyaml pillow flake8
+      - name: Map và file trạm
+        run: python maps/kiem_tra.py
+      - name: Code
+        run: flake8 --max-line-length 99 src maps

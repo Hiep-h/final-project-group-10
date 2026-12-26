@@ -1,0 +1,21 @@
+numpy<2             # ROS 2 Humble (cv_bridge, rclpy) build với numpy 1.x
+opencv-python<4.12  # từ 4.12 opencv đòi numpy>=2
+pyyaml
+Pillow              # cửa sổ trạm, ảnh map trên web
+rapidfuzz>=3.0
+sounddevice
+SpeechRecognition   # backend:=google (mặc định)
+faster-whisper      # backend dự phòng khi Google lỗi
+vosk
+ultralytics
+# Tùy chọn:
+# scipy            # resample chất lượng cao khi micro không hỗ trợ 16 kHz
+webrtcvad-wheels    # vad:=webrtc (tùy chọn)
+# onnxruntime           # vad:=silero (tùy chọn); mô hình: pip install --no-deps silero-vad
+# mission_manager (web)
+fastapi>=0.100
+uvicorn>=0.23
+gTTS               # tts_node: robot nói tiếng Việt (apt: mpg123; offline: espeak-ng)
+# Cử chỉ tay (gesture:=true, tùy chọn): KHÔNG pip install mediapipe thẳng (kéo
+# opencv-contrib + numpy 2, hỏng ROS Humble). Xem README.md:
+# pip install --no-deps "mediapipe==0.10.21" rồi các gói phụ.

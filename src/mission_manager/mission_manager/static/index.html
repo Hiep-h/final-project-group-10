@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TB4 Giao hàng</title>
+<link rel="stylesheet" href="/static/app.css?v=2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1.5' y='9.5' width='10' height='10' rx='2' fill='white' stroke='%231f5fbf' stroke-width='3'/><rect x='20.5' y='12.5' width='10' height='10' rx='2' fill='%231f5fbf' stroke='%231f5fbf' stroke-width='3'/><path d='M12 15 L20 17' stroke='%231f5fbf' stroke-width='2.5' stroke-dasharray='2 3' stroke-linecap='round'/></svg>">
+</head>
+<body>
+
+<!-- ===== login ===== -->
+<main id="login-view" class="login" hidden>
+  <form id="login-form" class="login-card">
+    <div class="brand-mark" aria-hidden="true"></div>
+    <h1>Robot giao hàng TB4</h1>
+    <p class="muted">Đăng nhập để điều khiển robot</p>
+    <label>Tên đăng nhập<input name="username" autocomplete="username" required autofocus></label>
+    <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary wide" type="submit">Đăng nhập</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+</main>
+
+<dialog id="dlg-mobile" class="dlg-mobile" aria-labelledby="dlg-mobile-title">
+  <h2 id="dlg-mobile-title">Trang gửi / nhận hàng</h2>
+  <p class="muted small">Người gửi, người nhận quét mã này bằng camera điện thoại (cùng wifi với laptop).</p>
+  <div class="dlg-qr"><img id="mobile-qr" alt="Mã QR mở trang điện thoại" width="260" height="260"></div>
+  <p class="mobile-url"><a id="mobile-link" target="_blank" rel="noopener"></a></p>
+  <form method="dialog"><button class="btn primary wide">Đóng</button></form>
+</dialog>
+
+<!-- ===== app ===== -->
+<div id="app-view" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark small" aria-hidden="true"></span>TB4 Giao hàng</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="control">Điều khiển</button>
+      <button class="tab" data-tab="history">Lịch sử</button>
+      <button class="tab" data-tab="stats">Thống kê</button>
+      <button class="tab admin-only login-only" data-tab="users">Tài khoản</button>
+      <button class="tab admin-only" data-tab="audit">Nhật ký</button>
+    </nav>
+    <div class="who">
+      <span id="lan-url" class="lan-url" hidden title="Máy khác hoặc điện thoại cùng wifi mở địa chỉ này"></span>
+      <span id="cloud-chip" class="chip" hidden></span>
+      <button id="btn-mobile" class="btn small" type="button"
+              title="Mã QR mở trang gửi / nhận hàng trên điện thoại">📱 Trang điện thoại</button>
+      <span id="robot-ip" class="lan-url" hidden
+            title="IP wifi của robot (như trên màn hình robot): dùng cho ssh ubuntu@…"></span>
+      <span id="battery" class="battery" hidden></span>
+      <span id="health" class="health" title="Tình trạng kết nối"></span>
+      <span id="me-name"></span><span id="me-role" class="chip"></span>
+      <button id="btn-password" class="btn ghost small login-only">Đổi mật khẩu</button>
+      <button id="btn-logout" class="btn ghost small login-only">Đăng xuất</button>
+      <button id="btn-estop" class="btn estop" title="Dừng robot ngay (ai cũng bấm được)">DỪNG KHẨN</button>
+    </div>
+  </header>
+  <div id="offline-banner" class="offline-banner" role="alert" hidden>
+    <strong>Mất kết nối với robot</strong>
+    <span id="offline-text">Trang không nhận được dữ liệu. Kiểm tra wifi và máy đang chạy demo.launch.py.</span>
+  </div>
+  <div id="wheels-banner" class="offline-banner" role="alert" hidden>
+    <strong>Bánh xe bị khóa</strong>
+    <span>Create 3 báo wheels_enabled: false (đèn MTR tắt): robot không chạy dù có lệnh. Đặt
+      robot chạm sàn; tắt EStop (menu màn hình nếu robot có, hoặc
+      <code>ros2 service call &lt;ns&gt;/e_stop irobot_create_msgs/srv/EStop "{e_stop_on: false}"</code>);
+      vẫn khóa thì khởi động lại Create 3 (giữ nút nguồn) hoặc
+      <code>sudo systemctl restart turtlebot4</code> trên Pi.</span>
+  </div>
+  <div id="nav2-banner" class="offline-banner" role="alert" hidden>
+    <strong>Nav2 không hoạt động</strong>
+    <span id="nav2-text"></span>
+  </div>
+  <div id="moved-banner" class="offline-banner" role="alert" hidden>
+    <strong>Robot vừa bị nhấc lên</strong>
+    <span>Vị trí trên bản đồ có thể đã sai. Đặt lại vị trí hoặc Tự dò (dưới bản đồ) trước khi
+      cho robot đi tiếp.</span>
+    <button id="btn-dock-loc-banner" class="btn small primary operator-only" hidden>Định vị lại trên dock</button>
+    <button id="btn-moved" class="btn small operator-only">Vị trí vẫn đúng</button>
+  </div>
+  <div id="interrupted-banner" class="offline-banner" role="alert" hidden>
+    <strong>Đơn bị gián đoạn</strong>
+    <span id="interrupted-text"></span>
+    <button id="btn-interrupted" class="btn small operator-only">Đã kiểm tra khay</button>
+  </div>
+  <div id="estop-banner" class="estop-banner" role="alert" hidden>
+    <strong>ROBOT ĐANG DỪNG KHẨN</strong>
+    <span>Kiểm tra an toàn rồi bấm “Bỏ dừng khẩn”, sau đó “Tiếp tục” ở đơn đang chạy.</span>
+    <button id="btn-release" class="btn small operator-only">Bỏ dừng khẩn</button>
+  </div>
+
+  <!-- control -->
+  <section id="tab-control" class="tab-page grid">
+    <div class="col">
+      <article class="card" id="card-active">
+        <div class="card-head"><h2>Đơn đang chạy</h2><span id="active-id" class="muted mono"></span></div>
+        <div id="active-empty" class="empty">Robot đang rảnh. Tạo đơn mới ở bên dưới.</div>
+        <div id="voice-question" class="warn" hidden></div>
+        <div id="active-body" hidden>
+          <div class="state-row">
+            <span id="active-state" class="state"></span>
+            <span id="active-route" class="route"></span>
+          </div>
+          <ol id="active-steps" class="steps"></ol>
+          <div id="active-nav" class="nav-line muted"></div>
+          <div id="active-recipient" class="nav-line" hidden></div>
+          <div id="verify-box" class="verify" hidden>
+            <img id="verify-qr" alt="Mã QR của đơn" width="132" height="132">
+            <div>
+              <div id="verify-text" class="nav-line"></div>
+              <div class="verify-pin">Mã PIN: <b id="verify-pin" class="mono"></b></div>
+              <form id="verify-form" class="verify-form">
+                <input id="verify-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+                       placeholder="Nhập PIN" aria-label="Nhập mã PIN 4 số" autocomplete="off">
+                <button type="submit">Xác thực</button>
+              </form>
+            </div>
+          </div>
+          <div id="inspect-box" class="inspect" hidden>
+            <span id="inspect-text"></span>
+            <button id="btn-inspect" class="btn small operator-only" type="button">Kiểm tra hàng</button>
+            <img id="inspect-img" alt="Ảnh lúc phát hiện vật cấm" width="120" hidden>
+          </div>
+          <div id="person-warn" class="warn" hidden></div>
+          <div id="active-event" class="event"></div>
+          <div class="actions operator-only">
+            <button id="btn-main" class="btn primary"></button>
+            <button id="btn-pause" class="btn"></button>
+            <span class="inline">
+              <select id="sel-change" aria-label="Trạm đích mới"></select>
+              <button id="btn-change" class="btn">Đổi đích</button>
+            </span>
+            <button id="btn-cancel" class="btn danger">Hủy đơn</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="card-voice-robot">
+        <div class="card-head"><h2>Giọng nói</h2><span id="asr-state" class="pill"></span></div>
+        <div id="asr-missing" class="empty small">Chưa thấy micro robot (asr_node chưa chạy).</div>
+        <div id="asr-body" hidden>
+          <div id="asr-meter" class="meter" aria-hidden="true"><i id="asr-level"></i><b id="asr-threshold"></b></div>
+          <div class="asr-row">
+            <button id="btn-listen" class="btn primary operator-only" type="button"></button>
+            <span id="asr-info" class="muted small"></span>
+          </div>
+        </div>
+        <div id="robot-audio" class="robot-audio">
+          <span id="robot-audio-text" class="small"></span>
+          <select id="audio-use" class="operator-only" aria-label="Dùng micro / loa của">
+            <option value="auto">Tự động</option>
+            <option value="robot">Mic/loa robot</option>
+            <option value="laptop">Mic/loa laptop</option>
+          </select>
+          <button id="btn-audio-test" class="btn small operator-only" type="button">Thử loa robot</button>
+          <span id="volume" class="volume operator-only" role="group" aria-label="Âm lượng giọng robot" hidden>
+            <span class="small">Âm lượng</span>
+            <button id="btn-vol-down" class="btn small" type="button" aria-label="Giảm âm lượng">−</button>
+            <output id="volume-text" class="small" aria-live="polite"></output>
+            <button id="btn-vol-up" class="btn small" type="button" aria-label="Tăng âm lượng">+</button>
+          </span>
+          <strong id="volume-off" class="volume-off small" hidden>Loa đang tắt: robot không nói gì, người đứng chắn sẽ không nghe xin nhường đường.</strong>
+        </div>
+        <div id="robot-said" class="said" hidden></div>
+        <ul id="voice-log" class="vlog"></ul>
+      </article>
+
+      <article class="card operator-only" id="card-create">
+        <div class="card-head"><h2>Tạo đơn giao</h2></div>
+        <p id="match-warn" class="warn" hidden></p>
+        <form id="create-form" class="create">
+          <label>Lấy hàng ở<select id="sel-src" required></select></label>
+          <span class="arrow" aria-hidden="true">→</span>
+          <label>Giao tới<select id="sel-dst" required></select></label>
+          <button class="btn primary" type="submit">Tạo đơn</button>
+        </form>
+        <div class="speak">
+          <button id="btn-mic" class="btn mic" type="button" title="Nói lệnh bằng tiếng Việt">
+            <span class="mic-dot" aria-hidden="true"></span><span id="mic-label">Nói lệnh</span>
+          </button>
+          <form id="text-form" class="text-cmd">
+            <input id="text-cmd" placeholder="hoặc gõ: mang từ trạm A đến trạm B" autocomplete="off">
+            <button class="btn" type="submit">Hiểu</button>
+          </form>
+        </div>
+        <div id="parsed" class="parsed" hidden></div>
+      </article>
+
+      <article class="card" id="card-voice" hidden>
+        <div class="card-head"><h2>Lệnh thoại chờ xác nhận</h2><span id="voice-count" class="badge"></span></div>
+        <p class="muted small">Người nói với robot chưa đăng nhập, nên lệnh cần nhân viên duyệt.</p>
+        <ul id="voice-list" class="list"></ul>
+      </article>
+
+      <article class="card" id="card-cloud" hidden>
+        <div class="card-head"><h2>Đơn từ web khách chờ duyệt</h2><span id="cloud-count" class="badge"></span></div>
+        <p class="muted small">Khách đặt trên web cloud. Duyệt thì đơn vào hàng đợi robot; từ chối thì khách thấy lý do.</p>
+        <ul id="cloud-list" class="list"></ul>
+      </article>
+
+      <article class="card">
+        <div class="card-head"><h2>Hàng đợi</h2><span id="queue-count" class="badge"></span></div>
+        <ul id="queue-list" class="list"></ul>
+        <div id="queue-empty" class="empty small">Không có đơn nào chờ.</div>
+      </article>
+    </div>
+
+    <div class="col">
+      <article class="card card-map">
+        <div class="card-head"><h2>Bản đồ</h2><span id="map-note" class="muted small"></span></div>
+        <div class="map-wrap"><canvas id="map" aria-label="Bản đồ robot và các trạm"></canvas></div>
+        <div class="legend">
+          <span><i class="dot robot"></i>Robot</span><span><i class="dot station"></i>Trạm</span>
+          <span><i class="dot target"></i>Đích hiện tại</span><span><i class="dot person"></i>Người</span>
+          <span><i class="dot laser"></i>Tia laser</span>
+          <label id="plan-toggle" class="layer-toggle" hidden title="Đường Nav2 đang cho robot đi theo">
+            <input type="checkbox" id="chk-plan" checked> Đường đi <i class="plan-line" aria-hidden="true"></i>
+          </label>
+          <label id="costmap-toggle" class="layer-toggle" hidden
+                 title="Costmap toàn cục của Nav2: tường, vật lidar thấy và khoảng cách an toàn quanh chúng">
+            <input type="checkbox" id="chk-costmap" checked> Costmap
+            <i class="cost-ramp costmap" aria-hidden="true"></i><span class="small">xa → sát vật</span>
+            <i class="cost-ramp people" aria-hidden="true"></i><span class="small">người</span>
+          </label>
+          <label id="prox-toggle" class="layer-toggle" hidden
+                 title="Lớp proxemics của Nav2: robot đi vòng tránh vùng này quanh người">
+            <input type="checkbox" id="chk-prox" checked> Vùng tránh người
+            <i class="cost-ramp" aria-hidden="true"></i><span class="small">thấp → cao</span>
+          </label>
+          <span id="match-chip" class="chip" hidden></span>
+        </div>
+        <p id="no-costmap" class="muted small" hidden>Chưa nhận được costmap từ Nav2, nên bản đồ không có màu quanh tường. Kiểm tra Nav2 đã chạy chưa, có cùng ROS_DOMAIN_ID và namespace với mission không.</p>
+        <div id="localize-row" class="localize operator-only" hidden>
+          <button id="btn-localize" class="btn small" type="button">Tự dò vị trí</button>
+          <select id="sel-near" aria-label="Tự dò ở đâu: cả map hoặc quanh một trạm"
+                  title="Tường nhiều chỗ giống nhau: chọn trạm robot đang ở gần để chỉ dò quanh đó"></select>
+          <span id="localize-text" class="small muted">Robot lạc trên map: xoay chậm tại chỗ để tự tìm lại vị trí</span>
+        </div>
+        <div id="dock-loc-row" class="localize operator-only" hidden>
+          <button id="btn-dock-loc" class="btn small" type="button">Định vị lại trên dock</button>
+          <span id="dock-loc-text" class="small muted">Robot nằm trên dock: lấy lại vị trí từ laser (~2 s)</span>
+        </div>
+        <form id="pose-form" class="pose operator-only">
+          <label class="small">Robot đang đứng ở<select id="sel-pose" aria-label="Trạm robot đang đứng"></select></label>
+          <button class="btn small" type="submit">Đặt vị trí robot</button>
+          <span class="muted small">thay cho 2D Pose Estimate trên RViz</span>
+          <span class="dock-btns">
+            <button id="btn-dock" class="btn small" type="button">Về sạc</button>
+            <button id="btn-undock" class="btn small" type="button">Rời dock</button>
+          </span>
+        </form>
+      </article>
+
+      <article class="card" id="card-camera" hidden>
+        <div class="card-head"><h2>Camera</h2>
+          <label class="switch small"><input type="checkbox" id="cam-on"> Hiện</label></div>
+        <img id="cam" alt="Ảnh camera robot" hidden>
+      </article>
+
+      <article class="card admin-only" id="card-banned">
+        <div class="card-head"><h2>Vật cấm</h2></div>
+        <p id="banned-off" class="muted small">item_check_node chưa chạy (demo.launch.py inspect:=true).</p>
+        <div id="banned-on" hidden>
+          <p class="muted small">Robot tự nhận: <span id="banned-coco"></span>. Dạy vật mới:
+            đặt camera nhìn khay, bấm <b>Chụp nền</b> khi khay trống, rồi đưa vật vào cách cam
+            25–40 cm và bấm <b>Chụp mẫu</b> 3–5 lần (xoay vật một chút mỗi lần).</p>
+          <form id="banned-form" class="verify-form">
+            <input id="banned-name" maxlength="40" placeholder="Tên vật (vd: Bật lửa)" aria-label="Tên vật cấm">
+            <button type="button" id="btn-bg" class="btn small">Chụp nền</button>
+            <button type="submit" class="btn small primary">Chụp mẫu</button>
+            <button type="button" id="btn-banned-test" class="btn small">Thử nhận diện</button>
+            <button type="button" id="btn-banned-export" class="btn small"
+                    title="Gộp mọi vật (gói repo + dạy ở máy này) thành 1 file banned_items.npz">Xuất gói</button>
+          </form>
+          <p id="banned-pack" class="muted small"></p>
+          <div id="banned-msg" class="nav-line"></div>
+          <ul id="banned-list" class="events"></ul>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head"><h2>Hoạt động</h2></div>
+        <ul id="events" class="events"></ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- history -->
+  <section id="tab-history" class="tab-page" hidden>
+    <article class="card">
+      <div class="card-head"><h2>Lịch sử đơn</h2><button id="btn-history" class="btn small">Tải lại</button></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Mã đơn</th><th>Tuyến</th><th>Trạng thái</th><th>Người tạo</th><th>Kênh</th><th>Sự kiện cuối</th><th>Cập nhật</th></tr></thead>
+        <tbody id="history-body"></tbody>
+      </table></div>
+    </article>
+  </section>
+
+  <!-- stats -->
+  <section id="tab-stats" class="tab-page" hidden>
+    <article class="card">
+      <div class="card-head"><h2>Thống kê giao hàng</h2>
+        <span class="inline">
+          <select id="stats-period" aria-label="Khoảng thời gian">
+            <option value="today">Hôm nay</option><option value="all">Tất cả</option>
+          </select>
+          <a class="btn small" href="/api/history.csv" download>Tải CSV</a>
+        </span></div>
+      <div id="kpis" class="kpis"></div>
+      <div class="grid2">
+        <div><h3>Theo tuyến</h3><div class="table-wrap"><table class="compact">
+          <thead><tr><th>Tuyến</th><th class="num">Số đơn</th><th class="num">Hoàn thành</th><th class="num">Thời gian TB</th></tr></thead>
+          <tbody id="stats-routes"></tbody></table></div></div>
+        <div><h3>Lý do thất bại</h3><div class="table-wrap"><table class="compact">
+          <thead><tr><th>Lý do</th><th class="num">Số lần</th></tr></thead>
+          <tbody id="stats-reasons"></tbody></table></div></div>
+      </div>
+      <p class="muted small">Thời gian một đơn = từ lúc tạo tới lúc giao xong (gồm cả thời gian chờ ở trạm). CSV dùng được cho báo cáo (mở bằng Excel).</p>
+    </article>
+    <article class="card">
+      <div class="card-head"><h2>Sạc pin</h2>
+        <span class="inline"><span id="charge-now" class="muted"></span>
+          <a class="btn small" href="/api/charges.csv" download>Tải CSV</a></span></div>
+      <div id="charge-kpis" class="kpis"></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Bắt đầu</th><th class="num">Thời gian trên dock</th><th class="num">Pin lúc về</th><th class="num">Pin lúc rời</th><th class="num">Tăng</th></tr></thead>
+        <tbody id="charge-rows"></tbody></table></div>
+      <p class="muted small">Một lần sạc = từ lúc robot vào dock tới lúc rời dock (theo /dock_status của Create 3). Robot nằm trên dock hơn 1 phút mà không sạc (pin chưa đầy) thì trang báo đỏ: kiểm tra dock đã cắm điện, robot nằm đúng chỗ.</p>
+    </article>
+  </section>
+
+  <!-- users -->
+  <section id="tab-users" class="tab-page" hidden>
+    <article class="card">
+      <div class="card-head"><h2>Tài khoản</h2></div>
+      <form id="user-form" class="user-form">
+        <input name="username" placeholder="tên đăng nhập" required>
+        <input name="password" type="password" placeholder="mật khẩu (≥ 6 ký tự)" required>
+        <select name="role"></select>
+        <button class="btn primary" type="submit">Thêm</button>
+      </form>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tên</th><th>Vai trò</th><th>Tạo lúc</th><th></th></tr></thead>
+        <tbody id="users-body"></tbody>
+      </table></div>
+      <p class="muted small">Quản trị: mọi quyền. Nhân viên: tạo đơn, duyệt lệnh thoại, tạm dừng, xác nhận nạp/giao; chỉ sửa/hủy đơn của mình hoặc đơn từ giọng nói. Người xem: chỉ xem.</p>
+    </article>
+  </section>
+
+  <!-- audit -->
+  <section id="tab-audit" class="tab-page" hidden>
+    <article class="card">
+      <div class="card-head"><h2>Nhật ký yêu cầu</h2><button id="btn-audit" class="btn small">Tải lại</button></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Lúc</th><th>Người</th><th>Kênh</th><th>Lệnh</th><th>Quyết định</th><th>Lý do</th><th>Đơn</th></tr></thead>
+        <tbody id="audit-body"></tbody>
+      </table></div>
+    </article>
+  </section>
+</div>
+
+<dialog id="pw-dialog">
+  <form id="pw-form" method="dialog" class="dialog-form">
+    <h2>Đổi mật khẩu</h2>
+    <label>Mật khẩu cũ<input name="old" type="password" required autocomplete="current-password"></label>
+    <label>Mật khẩu mới<input name="new" type="password" required minlength="6" autocomplete="new-password"></label>
+    <div class="actions"><button class="btn primary" value="ok">Lưu</button><button class="btn ghost" value="cancel" formnovalidate>Thôi</button></div>
+  </form>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>

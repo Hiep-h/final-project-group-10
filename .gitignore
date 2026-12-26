@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+build/
+install/
+log/
+*.egg-info/
+
+# khoá, mật khẩu
+.env
+*.env
+
+# mô hình tự tải (trừ mô hình vật cấm của dự án)
+models/
+*.pt
+!src/voice_person_perception/config/banned_yolo.pt
+
+# file phụ do cửa sổ vẽ map sinh ra
+*.bak
+maps/*_compare.png
