@@ -1,13 +1,67 @@
-# Cuối kỳ nhóm 10: Robot giao hàng TurtleBot 4
+# TurtleBot 4 — Robot giao hàng tự hành có tương tác người–robot
 
-Robot nhận đơn bằng giọng nói tiếng Việt hoặc trên web, tới trạm lấy hàng, kiểm tra vật cấm, mang tới
-trạm giao, xác nhận người nhận bằng mã QR / PIN rồi tự về dock sạc.
+Đồ án cuối kỳ, nhóm 10.
 
-Dùng ở chỗ khác thì **chỉ cần đưa map và file trạm vào thư mục [`maps/`](maps/README.md)**, không phải sửa code.
+> ## 🌐 Web gửi hàng cho khách: **https://robot-giao-hang.pages.dev**
+> Khách đăng nhập, chọn trạm lấy và trạm giao rồi gửi đơn; nhân viên duyệt đơn trên web laptop của mission trước khi robot đi.
 
-Cần: TurtleBot 4 Standard, laptop Ubuntu 22.04 + ROS 2 Humble, cùng wifi với robot.
+## Mục tiêu
 
-## Cài một lần trên laptop
+Xây dựng hệ thống cho phép TurtleBot 4 nhận nhiệm vụ vận chuyển hàng giữa các trạm cố định, tự điều hướng, xử lý vật cản và tương tác với con người. Các yêu cầu thay đổi nhiệm vụ phải được kiểm tra quyền trước khi thực hiện.
+
+## Chức năng
+
+- Nhận đơn giao hàng từ giao diện web và bằng giọng nói tiếng Việt.
+- Di chuyển giữa các trạm A, B, C, D bằng Nav2, giao xong tự về dock sạc (trạm S).
+- Dừng khi có người chắn đường, xin nhường đường, tự đi vòng nếu người đứng chắn lâu.
+- Kiểm tra vật cấm ở trạm lấy hàng; xác nhận người nhận bằng mã QR / PIN ở trạm giao.
+- Tạm dừng, tiếp tục, đổi đích hoặc hủy đơn theo quyền phù hợp.
+- Ghi nhận trạng thái, sự kiện và kết quả giao hàng.
+
+> Giới hạn: Người sử dụng tự đặt hàng lên khay và lấy hàng xuống. Hệ thống không tự gắp hàng; không xác thực danh tính chỉ từ giọng nói. Nhận lệnh thoại không đồng nghĩa với xác thực quyền điều khiển.
+
+## Thành viên và phạm vi phụ trách
+
+| Vai trò | Phạm vi chính | Phụ trách |
+|---|---|---|
+| System Architect / Mission Management | Thiết kế kiến trúc, hợp đồng giao tiếp, điều phối nhiệm vụ, phân quyền, web | Hùng |
+| Software / HRI | Nhận lệnh thoại, phân tích ý định, phản hồi thoại, Navigation Client | Hiệp |
+| Hardware / Robot Deployment | Kết nối robot, SLAM, AMCL, Nav2, cấu hình cảm biến, kiểm thử robot thật | Đức |
+
+## Mốc triển khai
+
+| Tuần | Kết quả cần đạt |
+|---|---|
+| 1 | Robot khởi động, điều hướng A → B; thống nhất kiến trúc và giao tiếp |
+| 2 | Nhận đơn từ web và hoàn thành giao hàng A → B trên robot thật |
+| 3 | Tích hợp lệnh thoại, phân quyền và xử lý tình huống |
+| 4 | Kiểm thử, thu thập số liệu, sửa lỗi và hoàn thiện báo cáo/demo |
+
+## Map và file trạm
+
+Dùng ở chỗ khác thì **chỉ cần đưa map và file trạm vào `maps/`**, không phải sửa code. Cách làm: [`maps/README.md`](maps/README.md).
+
+| Thư mục | Loại map | Chạy bằng |
+|---|---|---|
+| [`maps/thuc_te/`](maps/thuc_te) | Map của chỗ robot thật chạy | `bash chay_robot.sh lab` |
+| [`maps/sim/`](maps/sim) | Map mô phỏng, có sẵn `nha` | `bash chay_robot.sh thu nha` |
+
+## Mã nguồn và hướng dẫn chạy
+
+### Các package
+
+| Package | Thư mục | Làm gì |
+|---|---|---|
+| `voice_person_perception` | `src/voice_person_perception/` | Lệnh thoại tiếng Việt → `/voice/intent`; nhận diện người (YOLOv8 + depth OAK-D) → `/person_detections`; vật cấm, mã QR, cử chỉ tay; vẽ map và đánh dấu trạm (`station_marker_gui`); robot nói (`tts_node`) |
+| `navigation_client` | `src/navigation_client/` | Mã trạm → Nav2 `/navigate_to_pose`; nhận lệnh trên `/navigation/command`, trả `/navigation/response` và `/navigation/status`; có Nav2 giả (`fake_nav2_server`) để thử |
+| `mission_manager` | `src/mission_manager/` | Điều phối đơn giao và hàng đợi, phân quyền 3 vai trò, trang web cổng 8080, dừng khi có người, dừng khẩn, pin/dock, thống kê và CSV; `demo.launch.py` chạy cả hệ thống |
+| `robot_bringup` | `src/robot_bringup/` | SLAM, AMCL, Nav2 giới hạn 0,15 m/s cho robot chở hàng, vùng tránh người, tự định vị khi nằm trên dock |
+
+`robot_setup/` là phần cài một lần lên robot: micro + loa USB, nhận diện người trên chip camera (tuỳ chọn).
+
+Cần TurtleBot 4 Standard và laptop Ubuntu 22.04, ROS 2 Humble, cùng mạng với robot.
+
+### 1. Cài một lần trên laptop
 
 ```bash
 sudo apt update
@@ -39,7 +93,7 @@ export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 Micro và loa USB cắm trên robot, cài một lần cho mỗi robot:
 `bash robot_setup/robot_audio.sh setup ubuntu@<IP robot>`.
 
-## Chạy
+### 2. Chạy
 
 ```bash
 bash chay_robot.sh lab             # robot nằm trên dock; lab là tên map trong maps/thuc_te
@@ -58,7 +112,7 @@ Mở http://localhost:8080, bấm **Rời dock**, rồi đặt đơn trên web h
 Ở trạm lấy hàng: đưa hàng trước camera, bấm **nút 3** để kiểm tra vật cấm; bấm **nút 4** rồi giơ 👍 để robot đi.
 Ở trạm giao: đưa mã QR trước camera, hoặc đọc / nhập PIN.
 
-## Vẽ map mới và đánh dấu trạm
+### Vẽ map mới và đánh dấu trạm
 
 ```bash
 bash chay_robot.sh ve_map lab                                  # cửa sổ vẽ map
@@ -77,7 +131,7 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard            # terminal khác
 Phím khác: **K** lưu chỗ robot đang đứng thành S · **I** báo robot đang ở trạm đã chọn · **R** chỉ vị trí robot
 trên map · **L** robot tự dò vị trí · **0** dừng.
 
-## Lỗi hay gặp
+### Lỗi hay gặp
 
 | Thấy | Làm |
 |---|---|
@@ -89,16 +143,7 @@ trên map · **L** robot tự dò vị trí · **0** dừng.
 | Topic của robot có dạng `/robot2/scan` | Thêm `robot_ns:=robot2` |
 | Điện thoại không mở được web | `sudo ufw allow 8080` |
 
-## Trong repo có gì
-
-| Thư mục | Việc |
-|---|---|
-| `maps/thuc_te/`, `maps/sim/` | Map và file trạm, chia theo robot thật và mô phỏng. Người khác chỉ cần đưa file vào đây |
-| `src/voice_person_perception` | Nghe / nói tiếng Việt, nhận diện người, vật cấm, QR, cử chỉ tay, cửa sổ vẽ map |
-| `src/mission_manager` | Nhận đơn, điều phối, web `localhost:8080` |
-| `src/navigation_client` | Mã trạm → lệnh đi của Nav2; robot giả để thử |
-| `src/robot_bringup` | SLAM, AMCL, Nav2 chỉnh cho robot chở hàng, tự định vị trên dock |
-| `robot_setup/` | Cài một lần lên robot: micro + loa, nhận diện người trên chip camera (tuỳ chọn) |
+### Web khách trên Internet (tuỳ chọn)
 
 Nhận đơn từ web khách trên Internet là phần tuỳ chọn: điền `robot_setup/cloud.env.example`, lưu thành
 `~/.tb4_mission/cloud.env`. Không có file này thì đặt đơn bằng web trên laptop và giọng nói vẫn dùng bình thường.
