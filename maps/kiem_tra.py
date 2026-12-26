@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Kiểm tra map và file trạm trong maps/ trước khi cho robot chạy (không cần ROS).
 
-    python3 maps/kiem_tra.py                          # mọi map trong maps/
-    python3 maps/kiem_tra.py lab.yaml lab_tram.yaml   # một cặp
+    python3 maps/kiem_tra.py                          # mọi map trong thuc_te/ và sim/
+    python3 maps/kiem_tra.py <map.yaml> <tram.yaml>   # một cặp
 
 Cần: pip install pyyaml pillow. Có lỗi thì thoát với mã 1.
 """
@@ -15,6 +15,8 @@ import yaml
 from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
+FOLDERS = ('thuc_te', 'sim')
+TEMPLATE = 'mau_tram.yaml'
 
 
 def check_map(path):
@@ -105,11 +107,17 @@ def main(argv):
         pairs = [(pathlib.Path(argv[0]).expanduser(), pathlib.Path(argv[1]).expanduser())]
         extra = []
     elif not argv:
-        maps = [p for p in sorted(HERE.glob('*.yaml')) if not p.stem.endswith('_tram')]
-        pairs = [(p, p.with_name(p.stem + '_tram.yaml')) for p in maps]
-        extra = [f'{p.name}: không có map {p.stem[:-5]}.yaml đi cùng'
-                 for p in sorted(HERE.glob('*_tram.yaml')) if p.name != 'mau_tram.yaml'
-                 and not p.with_name(p.stem[:-5] + '.yaml').is_file()]
+        files = [p for folder in FOLDERS for p in sorted((HERE / folder).glob('*.yaml'))]
+        pairs = [(p, p.with_name(p.stem + '_tram.yaml')) for p in files
+                 if not p.stem.endswith('_tram')]
+        extra = [f'{p.name}: không có map {p.stem[:-5]}.yaml đi cùng' for p in files
+                 if p.stem.endswith('_tram') and not p.with_name(p.stem[:-5] + '.yaml').is_file()]
+        extra += [f'{p.name}: đặt vào maps/thuc_te hoặc maps/sim, không để ngay trong maps/'
+                  for p in sorted(HERE.iterdir())
+                  if p.suffix in ('.yaml', '.pgm') and p.name != TEMPLATE]
+        names = [p.stem for p, _ in pairs]
+        extra += [f'{n}: trùng tên giữa thuc_te và sim, đổi tên một map'
+                  for n in sorted(set(names)) if names.count(n) > 1]
     else:
         print(__doc__)
         return 2
@@ -123,7 +131,7 @@ def main(argv):
         for text in warnings:
             print('CHÚ Ý  ', text)
         if not errors:
-            print(f'ĐẠT     {map_path.name} + {stations_path.name}')
+            print(f'ĐẠT     {map_path.parent.name}/{map_path.name} + {stations_path.name}')
         failed |= bool(errors)
     if not pairs and not extra:
         print('maps/ chưa có map nào.')

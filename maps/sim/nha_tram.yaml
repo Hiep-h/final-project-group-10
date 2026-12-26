@@ -1,0 +1,10 @@
+# Trạm trên map nhà (tọa độ map, mét). S là chỗ robot đứng ngay sau khi rời dock, quay lưng về
+# dock; dock nằm sau lưng S 0,56 m. Để dock sát tường: lidar quét cao hơn dock nên Nav2 không
+# thấy nó, dock giữa phòng thì robot đi đè lên.
+# A đến D quay theo hướng robot đi tới, khỏi phải xoay ngược 180 độ tại chỗ.
+destinations:
+- {id: S, name: trạm sạc, aliases: [trạm sạc, chỗ sạc, dock], pose: {x: -2.65, y: 1.2, yaw: 0.0}}
+- {id: A, name: trạm A, aliases: [phòng ngủ, điểm A], pose: {x: -8.85, y: -0.03, yaw: 3.1416}}
+- {id: B, name: trạm B, aliases: [phòng khách, trạm bê, trạm bờ], pose: {x: 0.7, y: -4.93, yaw: -1.5708}}
+- {id: C, name: trạm C, aliases: [phòng bếp, trạm xê, trạm cê], pose: {x: 6.1, y: -2.03, yaw: 0.0}}
+- {id: D, name: trạm D, aliases: [góc tây nam, trạm đê, trạm dê], pose: {x: -8.0, y: -4.5, yaw: 3.1416}}

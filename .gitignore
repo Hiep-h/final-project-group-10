@@ -16,4 +16,4 @@ models/
 
 # file phụ do cửa sổ vẽ map sinh ra
 *.bak
-maps/*_compare.png
+maps/*/*_compare.png

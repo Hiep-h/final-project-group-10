@@ -1,6 +1,15 @@
 # Đưa map và file trạm lên đây
 
-Mỗi map là **3 file cùng tên** đặt thẳng trong thư mục này. Ví dụ map tên `lab`:
+Có hai loại map, để ở hai thư mục:
+
+| Thư mục | Loại map | Chạy bằng |
+|---|---|---|
+| [`thuc_te/`](thuc_te) | Map của chỗ robot thật chạy | `bash chay_robot.sh lab` |
+| [`sim/`](sim) | Map mô phỏng. Có sẵn `nha` | `bash chay_robot.sh thu nha` |
+
+Robot thật không chạy được map trong `sim/`: script sẽ dừng và báo. Hai map không được trùng tên.
+
+Mỗi map là **3 file cùng tên**. Ví dụ map tên `lab`:
 
 | File | Là gì |
 |---|---|
@@ -13,7 +22,7 @@ phải đánh dấu lại trạm.
 
 ## Đưa lên bằng trình duyệt
 
-1. Mở thư mục `maps` trên GitHub, bấm **Add file → Upload files**.
+1. Mở thư mục `maps/thuc_te` (hoặc `maps/sim`) trên GitHub, bấm **Add file → Upload files**.
 2. Kéo cả 3 file vào, bấm **Commit changes**.
 3. Xem dấu cạnh commit: ✓ xanh là dùng được, ✗ đỏ thì bấm vào để đọc file nào sai.
 
@@ -26,7 +35,7 @@ Chỉ thêm file trong `maps/`, không sửa file khác. Tên map đã có thì 
 ```bash
 git switch main && git pull --ff-only
 python3 maps/kiem_tra.py                                   # có dòng LỖI thì sửa trước
-git add maps/lab.yaml maps/lab.pgm maps/lab_tram.yaml
+git add maps/thuc_te/lab.yaml maps/thuc_te/lab.pgm maps/thuc_te/lab_tram.yaml
 git commit -m "Thêm map lab" && git push
 ```
 
@@ -36,12 +45,12 @@ Máy chạy robot lấy về bằng `bash chay_robot.sh update`, rồi `bash cha
 
 ## Chưa có map
 
-Chạy `bash chay_robot.sh ve_map lab` (robot bật, nằm trên dock). Cửa sổ lưu cả 3 file thẳng vào đây.
+Chạy `bash chay_robot.sh ve_map lab` (robot bật, nằm trên dock). Cửa sổ lưu cả 3 file thẳng vào `maps/thuc_te`.
 Các bước vẽ nằm trong [README](../README.md#vẽ-map-mới-và-đánh-dấu-trạm).
 
 ## Viết file trạm bằng tay
 
-Chép `mau_tram.yaml` thành `<tên map>_tram.yaml`, thêm dòng `pose` cho từng trạm (mét, radian, hệ `map`):
+Chép `mau_tram.yaml` thành `<tên map>_tram.yaml` để cạnh map, thêm dòng `pose` cho từng trạm (mét, radian, hệ `map`):
 
 ```yaml
 destinations:

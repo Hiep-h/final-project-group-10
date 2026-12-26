@@ -42,7 +42,7 @@ Micro và loa USB cắm trên robot, cài một lần cho mỗi robot:
 ## Chạy
 
 ```bash
-bash chay_robot.sh lab             # robot nằm trên dock; lab là tên map trong maps/
+bash chay_robot.sh lab             # robot nằm trên dock; lab là tên map trong maps/thuc_te
 bash chay_robot.sh check           # terminal khác, sau khoảng 1 phút: kiểm tra đủ chưa
 ```
 
@@ -52,7 +52,7 @@ Mở http://localhost:8080, bấm **Rời dock**, rồi đặt đơn trên web h
 |---|---|
 | Có code hoặc map mới trên GitHub | `bash chay_robot.sh update` |
 | Robot đứng ở trạm A, không ở dock | `START=A bash chay_robot.sh lab` |
-| Xem trước file trạm bằng robot giả, không cần robot | `bash chay_robot.sh thu lab` |
+| Map mô phỏng, hoặc xem trước file trạm: robot giả, không cần robot | `bash chay_robot.sh thu nha` |
 | Thêm tham số của `demo.launch.py` | `bash chay_robot.sh lab rviz:=true` |
 
 Ở trạm lấy hàng: đưa hàng trước camera, bấm **nút 3** để kiểm tra vật cấm; bấm **nút 4** rồi giơ 👍 để robot đi.
@@ -72,7 +72,7 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard            # terminal khác
 4. Tới từng trạm, dừng hẳn, bấm **A**…**D** rồi **Space** để lưu vị trí. Trạm cách tường ít nhất 0,4 m.
 5. Bấm **M** để lưu map.
 6. Bấm **2** (chạy Nav2), chọn trạm, bấm **G** để thử cho robot tự đi tới.
-7. Đưa 3 file `lab.yaml`, `lab.pgm`, `lab_tram.yaml` trong `maps/` lên GitHub ([cách làm](maps/README.md)).
+7. Đưa 3 file `lab.yaml`, `lab.pgm`, `lab_tram.yaml` trong `maps/thuc_te/` lên GitHub ([cách làm](maps/README.md)).
 
 Phím khác: **K** lưu chỗ robot đang đứng thành S · **I** báo robot đang ở trạm đã chọn · **R** chỉ vị trí robot
 trên map · **L** robot tự dò vị trí · **0** dừng.
@@ -93,7 +93,7 @@ trên map · **L** robot tự dò vị trí · **0** dừng.
 
 | Thư mục | Việc |
 |---|---|
-| `maps/` | Map và file trạm. Người khác chỉ cần đưa file vào đây |
+| `maps/thuc_te/`, `maps/sim/` | Map và file trạm, chia theo robot thật và mô phỏng. Người khác chỉ cần đưa file vào đây |
 | `src/voice_person_perception` | Nghe / nói tiếng Việt, nhận diện người, vật cấm, QR, cử chỉ tay, cửa sổ vẽ map |
 | `src/mission_manager` | Nhận đơn, điều phối, web `localhost:8080` |
 | `src/navigation_client` | Mã trạm → lệnh đi của Nav2; robot giả để thử |

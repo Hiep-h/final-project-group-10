@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
 # Chạy cả hệ thống trên ROBOT THẬT với đủ tham số, để không phải nhớ từng đuôi lệnh.
-# Map và file trạm lấy trong thư mục maps/ của repo: maps/TEN.yaml, TEN.pgm, TEN_tram.yaml.
+# Map và file trạm nằm trong repo, mỗi map 3 file TEN.yaml, TEN.pgm, TEN_tram.yaml:
+#   maps/thuc_te/  map của chỗ robot thật chạy      maps/sim/  map mô phỏng
 #
 #   bash chay_robot.sh update            # git pull main + build (chạy lần đầu và khi có code / map mới)
-#   bash chay_robot.sh                   # chạy, robot nằm trên dock (maps/ có một map thì tự chọn)
+#   bash chay_robot.sh                   # chạy, robot nằm trên dock (maps/thuc_te có một map thì tự chọn)
 #   bash chay_robot.sh lab               # chọn map tên lab
 #   START=A bash chay_robot.sh lab       # robot đang đứng ở trạm A
 #   bash chay_robot.sh lab rviz:=true    # thêm / đổi tham số bất kỳ của demo.launch.py
 #   DRY=1 bash chay_robot.sh lab         # chỉ in lệnh, không chạy
 #   bash chay_robot.sh check             # đang chạy: kiểm tra costmap, mic, cloud (terminal khác)
-#   bash chay_robot.sh ve_map lab        # vẽ map mới / đánh dấu trạm, lưu thẳng vào maps/
-#   bash chay_robot.sh thu lab           # không cần robot: robot giả chạy theo file trạm, xem trên web
+#   bash chay_robot.sh ve_map lab        # vẽ map mới / đánh dấu trạm, lưu thẳng vào maps/thuc_te
+#   bash chay_robot.sh thu nha           # map sim hoặc thực tế, không cần robot: robot giả chạy theo file trạm, xem trên web
 # File ở chỗ khác: MAP=... DEST=... bash chay_robot.sh
 set -eo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WS=${WS:-$REPO}            # repo tự nó là workspace: build/ install/ log/ nằm ngay ở đây
 MAPS=$REPO/maps
+REAL=$MAPS/thuc_te
+SIM=$MAPS/sim
 CLOUD_ENV=${CLOUD_ENV:-$HOME/.tb4_mission/cloud.env}
 START=${START:-S}
 PKGS="voice_person_perception navigation_client mission_manager robot_bringup"
@@ -33,20 +36,29 @@ load_ros() {
   command -v ros2 >/dev/null || stop "không thấy lệnh ros2 (cần ROS 2 Humble)"
 }
 
-names() {      # tên các map có trong maps/ (bỏ file trạm)
-  find "$MAPS" -maxdepth 1 -name '*.yaml' ! -name '*_tram.yaml' ! -name 'mau*' \
-    -exec basename {} .yaml \; | sort
+names() {      # tên các map trong một thư mục (bỏ file trạm)
+  find "$@" -maxdepth 1 -name '*.yaml' ! -name '*_tram.yaml' -exec basename {} .yaml \; | sort | tr '\n' ' '
 }
 
-pick_map() {   # $1 = tên map, trống thì tự chọn khi chỉ có một -> đặt MAP, DEST
+pick_map() {   # tên map + các thư mục được tìm -> đặt MAP, DEST. Trống tên thì tự chọn khi chỉ có một
   [ -z "${MAP:-}" ] || { [ -n "${DEST:-}" ] || stop "có MAP=... thì phải có DEST=... (file trạm của map đó)"; return 0; }
-  local name=${1:-} all; all=$(names)
+  local name=$1 all dir; shift
+  all=$(names "$@")
   if [ -z "$name" ]; then
-    [ -n "$all" ] || stop "thư mục maps/ chưa có map nào. Xem maps/README.md"
-    [ "$(wc -l <<<"$all")" = 1 ] || stop "maps/ có nhiều map: $(tr '\n' ' ' <<<"$all"). Chọn một: bash chay_robot.sh TEN"
-    name=$all
+    [ -n "$all" ] || stop "chưa có map nào trong $*. Xem maps/README.md"
+    [ "$(wc -w <<<"$all")" = 1 ] || stop "có nhiều map: ${all}- chọn một bằng cách ghi tên map vào cuối lệnh"
+    name=${all% }
   fi
-  MAP=$MAPS/$name.yaml; DEST=$MAPS/${name}_tram.yaml   # $DEST cũ trong ~/.bashrc không được lẫn vào
+  for dir in "$@"; do
+    if [ -f "$dir/$name.yaml" ]; then
+      MAP=$dir/$name.yaml; DEST=$dir/${name}_tram.yaml   # $DEST cũ trong ~/.bashrc không được lẫn vào
+      return 0
+    fi
+  done
+  if [ -f "$SIM/$name.yaml" ]; then
+    stop "$name là map mô phỏng, không cho robot thật chạy. Chạy thử: bash chay_robot.sh thu $name"
+  fi
+  stop "không thấy map $name. Đang có: ${all:-chưa có map nào}"
 }
 
 nodes() { ros2 node list --no-daemon --spin-time 3 2>/dev/null || true; }
@@ -104,15 +116,15 @@ case "${1:-}" in ''|*:=*) ;; *) name=$1; shift ;; esac
 if [ "$mode" = ve_map ]; then
   [ -n "$name" ] || stop "thiếu tên map. Ví dụ: bash chay_robot.sh ve_map lab"
   [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || stop "tên map chỉ dùng chữ không dấu, số, _ và -"
-  DEST=$MAPS/${name}_tram.yaml
+  DEST=$REAL/${name}_tram.yaml
   [ -f "$DEST" ] || cp "$MAPS/mau_tram.yaml" "$DEST"
   load_ros
   exec ros2 run voice_person_perception station_marker_gui --ros-args \
-    -p file:="$DEST" -p map_name:="$name" -p maps_dir:="$MAPS"
+    -p file:="$DEST" -p map_name:="$name" -p maps_dir:="$REAL"
 fi
 
-pick_map "$name"
-[ -f "$MAP" ] || stop "không thấy map $MAP. Đang có: $(names | tr '\n' ' ')"
+if [ "$mode" = thu ]; then pick_map "$name" "$SIM" "$REAL"; else pick_map "$name" "$REAL"; fi
+[ -f "$MAP" ] || stop "không thấy map $MAP"
 [ -f "$DEST" ] || stop "không thấy file trạm $DEST (phải đi cùng cặp với map)"
 python3 "$MAPS/kiem_tra.py" "$MAP" "$DEST" || stop "map / file trạm có lỗi ở trên, sửa rồi chạy lại"
 
