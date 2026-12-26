@@ -1,0 +1,5 @@
+# Nhà 3D của map nha.yaml: small_house (AWS RoboMaker).
+# offset [x, y, yaw]: gốc của small_house.sdf nằm ở đâu trên map. Map SLAM lấy gốc ở chỗ robot
+# xuất phát, (1, 1) trong nhà; số lẻ là do khớp tường, đồ đạc của nhà với ô đen của map.
+world: ../../src/tb4_sim_classic/house/small_house.sdf
+offset: [-0.988, -0.975, -0.0083]

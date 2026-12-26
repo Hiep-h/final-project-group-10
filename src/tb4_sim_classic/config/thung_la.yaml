@@ -1,0 +1,4 @@
+# Thùng đặt trong Gazebo nhưng KHÔNG có trong map: robot chỉ biết khi lidar quét thấy.
+# x, y theo tọa độ map (m); size: cạnh thùng (m) hoặc [dài, rộng]; yaw: góc xoay (rad).
+boxes:
+- {name: thung_1, x: 0.5, y: -0.9, size: 0.4}

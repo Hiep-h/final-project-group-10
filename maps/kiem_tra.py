@@ -107,7 +107,8 @@ def main(argv):
         pairs = [(pathlib.Path(argv[0]).expanduser(), pathlib.Path(argv[1]).expanduser())]
         extra = []
     elif not argv:
-        files = [p for folder in FOLDERS for p in sorted((HERE / folder).glob('*.yaml'))]
+        files = [p for folder in FOLDERS for p in sorted((HERE / folder).glob('*.yaml'))
+                 if not p.stem.endswith('_3d')]
         pairs = [(p, p.with_name(p.stem + '_tram.yaml')) for p in files
                  if not p.stem.endswith('_tram')]
         extra = [f'{p.name}: không có map {p.stem[:-5]}.yaml đi cùng' for p in files

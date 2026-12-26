@@ -11,6 +11,7 @@
 #   DRY=1 bash chay_robot.sh lab         # chỉ in lệnh, không chạy
 #   bash chay_robot.sh check             # đang chạy: kiểm tra costmap, mic, cloud (terminal khác)
 #   bash chay_robot.sh ve_map lab        # vẽ map mới / đánh dấu trạm, lưu thẳng vào maps/thuc_te
+#   bash chay_robot.sh sim nha           # mô phỏng Gazebo trên map trong maps/sim
 #   bash chay_robot.sh thu nha           # map sim hoặc thực tế, không cần robot: robot giả chạy theo file trạm, xem trên web
 # File ở chỗ khác: MAP=... DEST=... bash chay_robot.sh
 set -eo pipefail
@@ -22,7 +23,7 @@ REAL=$MAPS/thuc_te
 SIM=$MAPS/sim
 CLOUD_ENV=${CLOUD_ENV:-$HOME/.tb4_mission/cloud.env}
 START=${START:-S}
-PKGS="voice_person_perception navigation_client mission_manager robot_bringup"
+PKGS="voice_person_perception navigation_client mission_manager robot_bringup tb4_sim_classic"
 
 stop() { echo "DỪNG: $*" >&2; exit 1; }
 warn() { echo "CHÚ Ý: $*" >&2; }
@@ -37,7 +38,8 @@ load_ros() {
 }
 
 names() {      # tên các map trong một thư mục (bỏ file trạm)
-  find "$@" -maxdepth 1 -name '*.yaml' ! -name '*_tram.yaml' -exec basename {} .yaml \; | sort | tr '\n' ' '
+  find "$@" -maxdepth 1 -name '*.yaml' ! -name '*_tram.yaml' ! -name '*_3d.yaml' \
+    -exec basename {} .yaml \; | sort | tr '\n' ' '
 }
 
 pick_map() {   # tên map + các thư mục được tìm -> đặt MAP, DEST. Trống tên thì tự chọn khi chỉ có một
@@ -56,7 +58,7 @@ pick_map() {   # tên map + các thư mục được tìm -> đặt MAP, DEST. T
     fi
   done
   if [ -f "$SIM/$name.yaml" ]; then
-    stop "$name là map mô phỏng, không cho robot thật chạy. Chạy thử: bash chay_robot.sh thu $name"
+    stop "$name là map mô phỏng, không cho robot thật chạy. Chạy: bash chay_robot.sh sim $name"
   fi
   stop "không thấy map $name. Đang có: ${all:-chưa có map nào}"
 }
@@ -109,7 +111,7 @@ EOF
 esac
 
 mode=run
-case "${1:-}" in ve_map|thu) mode=$1; shift ;; esac
+case "${1:-}" in ve_map|thu|sim) mode=$1; shift ;; esac
 name=
 case "${1:-}" in ''|*:=*) ;; *) name=$1; shift ;; esac
 
@@ -123,10 +125,30 @@ if [ "$mode" = ve_map ]; then
     -p file:="$DEST" -p map_name:="$name" -p maps_dir:="$REAL"
 fi
 
-if [ "$mode" = thu ]; then pick_map "$name" "$SIM" "$REAL"; else pick_map "$name" "$REAL"; fi
+case "$mode" in
+  sim) pick_map "$name" "$SIM" ;;
+  thu) pick_map "$name" "$SIM" "$REAL" ;;
+  *) pick_map "$name" "$REAL" ;;
+esac
 [ -f "$MAP" ] || stop "không thấy map $MAP"
 [ -f "$DEST" ] || stop "không thấy file trạm $DEST (phải đi cùng cặp với map)"
 python3 "$MAPS/kiem_tra.py" "$MAP" "$DEST" || stop "map / file trạm có lỗi ở trên, sửa rồi chạy lại"
+
+if [ "$mode" = sim ]; then
+  export ROS_DOMAIN_ID=${SIM_DOMAIN_ID:-77}     # khác robot thật, để lệnh mô phỏng không tới robot thật
+  extra=()
+  [ "$(basename "$MAP" .yaml)" = nha ] || extra=(boxes:=none)      # thùng lạ chỉ đặt cho map nha
+  if [ -n "${DRY:-}" ]; then
+    echo ros2 launch tb4_sim_classic sim_classic.launch.py map:="$MAP" stations_file:="$DEST" "${extra[@]}" "$@"; exit 0
+  fi
+  load_ros
+  ros2 pkg prefix irobot_create_gazebo_bringup >/dev/null 2>&1 ||
+    stop "chưa cài Gazebo cho TurtleBot 4. Xem mục \"Mô phỏng Gazebo\" trong README.md"
+  if [ -f /usr/share/gazebo/setup.sh ]; then source /usr/share/gazebo/setup.sh; fi
+  echo "Mô phỏng dùng ROS_DOMAIN_ID=$ROS_DOMAIN_ID (terminal khác muốn xem topic thì export số này)"
+  exec ros2 launch tb4_sim_classic sim_classic.launch.py map:="$MAP" stations_file:="$DEST" \
+    "${extra[@]}" "$@"
+fi
 
 if [ "$mode" = thu ]; then
   load_ros

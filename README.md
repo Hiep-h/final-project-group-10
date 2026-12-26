@@ -44,7 +44,7 @@ Dùng ở chỗ khác thì **chỉ cần đưa map và file trạm vào `maps/`*
 | Thư mục | Loại map | Chạy bằng |
 |---|---|---|
 | [`maps/thuc_te/`](maps/thuc_te) | Map của chỗ robot thật chạy | `bash chay_robot.sh lab` |
-| [`maps/sim/`](maps/sim) | Map mô phỏng, có sẵn `nha` | `bash chay_robot.sh thu nha` |
+| [`maps/sim/`](maps/sim) | Map mô phỏng Gazebo, có sẵn `nha` | `bash chay_robot.sh sim nha` |
 
 ## Mã nguồn và hướng dẫn chạy
 
@@ -56,6 +56,7 @@ Dùng ở chỗ khác thì **chỉ cần đưa map và file trạm vào `maps/`*
 | `navigation_client` | `src/navigation_client/` | Mã trạm → Nav2 `/navigate_to_pose`; nhận lệnh trên `/navigation/command`, trả `/navigation/response` và `/navigation/status`; có Nav2 giả (`fake_nav2_server`) để thử |
 | `mission_manager` | `src/mission_manager/` | Điều phối đơn giao và hàng đợi, phân quyền 3 vai trò, trang web cổng 8080, dừng khi có người, dừng khẩn, pin/dock, thống kê và CSV; `demo.launch.py` chạy cả hệ thống |
 | `robot_bringup` | `src/robot_bringup/` | SLAM, AMCL, Nav2 giới hạn 0,15 m/s cho robot chở hàng, vùng tránh người, tự định vị khi nằm trên dock |
+| `tb4_sim_classic` | `src/tb4_sim_classic/` | Mô phỏng TurtleBot 4 trong Gazebo Classic: nhà 3D, người đi lại, người gửi / nhận, thùng lạ, dock |
 
 `robot_setup/` là phần cài một lần lên robot: micro + loa USB, nhận diện người trên chip camera (tuỳ chọn).
 
@@ -106,11 +107,41 @@ Mở http://localhost:8080, bấm **Rời dock**, rồi đặt đơn trên web h
 |---|---|
 | Có code hoặc map mới trên GitHub | `bash chay_robot.sh update` |
 | Robot đứng ở trạm A, không ở dock | `START=A bash chay_robot.sh lab` |
-| Map mô phỏng, hoặc xem trước file trạm: robot giả, không cần robot | `bash chay_robot.sh thu nha` |
+| Mô phỏng 3D trong Gazebo | `bash chay_robot.sh sim nha` |
+| Xem nhanh file trạm bằng robot giả, không cần robot hay Gazebo | `bash chay_robot.sh thu nha` |
 | Thêm tham số của `demo.launch.py` | `bash chay_robot.sh lab rviz:=true` |
 
 Ở trạm lấy hàng: đưa hàng trước camera, bấm **nút 3** để kiểm tra vật cấm; bấm **nút 4** rồi giơ 👍 để robot đi.
 Ở trạm giao: đưa mã QR trước camera, hoặc đọc / nhập PIN.
+
+### Mô phỏng Gazebo
+
+Cài một lần, ngoài các gói ở mục 1:
+
+```bash
+sudo apt install ros-humble-gazebo-ros-pkgs ros-humble-gazebo-ros2-control \
+    ros-humble-irobot-create-gazebo-bringup ros-humble-turtlebot4-description \
+    ros-humble-joint-state-publisher
+```
+
+```bash
+bash chay_robot.sh sim nha                       # Gazebo + RViz + web http://localhost:8080
+bash chay_robot.sh sim nha gazebo_gui:=false     # máy yếu: tắt cửa sổ Gazebo, vẫn có RViz và web
+```
+
+Chờ dòng `AMCL đã định vị robot`, thêm vài giây cho Nav2 sẵn sàng rồi đặt đơn trên web. Hai nút **Đã bỏ hàng lên** và
+**Đã nhận hàng** vẫn phải bấm.
+
+| Tham số thêm vào cuối lệnh | Ý nghĩa |
+|---|---|
+| `block:=true` / `stay` / `dock` | Có người bước ra chắn đường: xin đường thì tránh / đứng mãi để robot tự đi vòng / chắn lúc robot về dock |
+| `people:=none`, `customers:=false`, `boxes:=none` | Bỏ người đi lại / người gửi, nhận / thùng lạ |
+| `house:=false`, `scan_rate:=7.0` | Nhẹ máy hơn |
+| `voice:=true` | Ra lệnh bằng micro laptop |
+| `proxemics:=false` | Không đi vòng quanh người, chỉ dừng (để so sánh) |
+
+Trong mô phỏng không có camera, nên YOLO, vật cấm, QR và cử chỉ tay không chạy; vị trí người lấy thẳng từ Gazebo.
+Gazebo thoát ngay với lỗi `Address already in use`: `killall -9 gzserver gzclient` rồi chạy lại.
 
 ### Vẽ map mới và đánh dấu trạm
 

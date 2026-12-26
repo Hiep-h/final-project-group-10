@@ -5,7 +5,10 @@ Có hai loại map, để ở hai thư mục:
 | Thư mục | Loại map | Chạy bằng |
 |---|---|---|
 | [`thuc_te/`](thuc_te) | Map của chỗ robot thật chạy | `bash chay_robot.sh lab` |
-| [`sim/`](sim) | Map mô phỏng. Có sẵn `nha` | `bash chay_robot.sh thu nha` |
+| [`sim/`](sim) | Map mô phỏng. Có sẵn `nha` | `bash chay_robot.sh sim nha` |
+
+World 3D trong Gazebo tự dựng từ map 2D, nên map sim cũng chỉ cần 3 file như dưới; trạm S phải để dock sát tường.
+(`nha_3d.yaml` là phần nhà có đồ đạc riêng của map `nha`, map khác không cần.)
 
 Robot thật không chạy được map trong `sim/`: script sẽ dừng và báo. Hai map không được trùng tên.
 
